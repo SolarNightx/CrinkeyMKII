@@ -1,1 +1,6 @@
 .env
+*.mp3
+testdownloader.py
+RunBot.bat
+*.json
+test.py
