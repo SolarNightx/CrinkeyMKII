@@ -189,6 +189,17 @@ async def play_next(vc):
         vc.play(player, after=lambda e: print(f'Player error: {e}') if e else None)
         return(f'Now playing: {player.title}')
 
+async def timeout(user):
+    duration = datetime.timedelta(minutes=1)
+    try:
+        await user.timeout(duration, reason="Being a Cringe L Loser") # Times out user for being cringe
+    except discord.Forbidden:
+        await print("I lack permissions or role hierarchy to time out this member.")
+    except discord.HTTPException as e:
+        await print(f"Failed to time out member: {e}")
+    except:
+        await print(f"Timeout Failed")
+
 # <---------------------------------- Command Functions ---------------------------------->
 
 @tree.command(
@@ -273,75 +284,41 @@ async def fuck_you(interaction:discord.Interaction, member:discord.Member):
     guilds=TestGuilds
 )
 async def gametime(interaction:discord.Interaction, message:str = None):
-    ConfirmB = Button(label="I'm down!",style=discord.ButtonStyle.green)
-    PerchanceB = Button(label="Perchance",style=discord.ButtonStyle.blurple)
-    DenyB = Button(label="Not today :(",style=discord.ButtonStyle.red)
-
-    sender_id = interaction.user.id
+    sender_id = interaction.user.id # Gets user who sent ping
     responded_users = set()  # Track users who already clicked
+    
+    ButtonTemplate = [
+        ["I'm down!", ":white_check_mark:", discord.ButtonStyle.green],
+        ["Perchance", "is uncertain so theyll get some time to think.", discord.ButtonStyle.blurple, timeout],
+        ["Not today :(", "❌", discord.ButtonStyle.red]
+    ]
+    Buttons = []
 
-    async def button_approve(interaction: discord.Interaction):
-        # Checks if user already responded and denys repeats
-        if interaction.user.id in responded_users:
-            await interaction.response.send_message(
-                "You've already responded!", ephemeral=True
-            )
-            return
-
-        await print(f"{interaction.user.display_name} pressed \"I'm down!\"")
-        responded_users.add(interaction.user.id) # Adds user to responded list
-        await interaction.response.send_message( # Responds publicly
-            f"<@{sender_id}> {interaction.user.display_name} :white_check_mark:"
-        )
-
-    async def button_perchance(interaction: discord.Interaction):
-            # Checks if user already responded and denys repeats
+    def make_callback(label, response, extra=None):
+        async def callback(interaction: discord.Interaction):
             if interaction.user.id in responded_users:
                 await interaction.response.send_message(
                     "You've already responded!", ephemeral=True
                 )
                 return
 
-            await print(f"{interaction.user.display_name} pressed \"Perchance\"")
-            responded_users.add(interaction.user.id) # Adds user to responded list
+            responded_users.add(interaction.user.id)  # add early to block double clicks
+            print(f'{interaction.user.display_name} pressed "{label}"')
 
-            duration = datetime.timedelta(minutes=2)
-            try:
-                await interaction.user.timeout(duration, reason="Being a Cringe L Loser") # Times out user for being cringe
-            except discord.Forbidden:
-                await print("I lack permissions or role hierarchy to time out this member.")
-            except discord.HTTPException as e:
-                await print(f"Failed to time out member: {e}")
-            except:
-                await print(f"Timeout Failed")
-
-
-            await interaction.response.send_message( # Responds publicly
-                f"<@{sender_id}> {interaction.user.display_name} is uncertain so theyll get some time to think."
-            )
-
-    async def button_deny(interaction: discord.Interaction):
-        # Checks if user already responded and denys repeats
-        if interaction.user.id in responded_users: 
             await interaction.response.send_message(
-                "You've already responded!", ephemeral=True
+                f"<@{sender_id}> {interaction.user.display_name} {response}"
             )
-            return
 
-        await print(f"{interaction.user.display_name} pressed \"Not today :(\"")
-        responded_users.add(interaction.user.id) # Adds user to responded list
-        await interaction.response.send_message( # Responds publicly
-            f"<@{sender_id}> {interaction.user.display_name} ❌"
-        )
+            if extra is not None:
+                await extra(interaction.user)
 
-    ConfirmB.callback = button_approve
-    PerchanceB.callback = button_perchance
-    DenyB.callback = button_deny
+        return callback
 
     viewL = View(timeout=86400)
-    viewL.add_item(ConfirmB)
-    viewL.add_item(PerchanceB)
-    viewL.add_item(DenyB)
+    for label, response, style, *extra in ButtonTemplate:
+        button = Button(label=label, style=style)
+        button.callback = make_callback(label, response, *extra)
+        viewL.add_item(button)
     if message == None:
         await interaction.response.send_message(f"<@&919389733325525022> GAME TIME", 
                                                 view=viewL,
